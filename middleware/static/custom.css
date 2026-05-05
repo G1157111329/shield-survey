@@ -1,0 +1,5 @@
+/* 神盾计划 UI 定制 - 隐藏非问卷相关功能 */
+/* Hide: 题库中心, 我的笔记, 考试/练习相关菜单 */
+
+/* Target SK sidebar/menu items by text content - using CSS where possible */
+/* SK uses ant-design menu, we'll hide via JS injection */

@@ -1,0 +1,15 @@
+{
+  "name": "sk-middleware",
+  "version": "1.0.0",
+  "description": "SurveyKing Phase3 middleware - quota, anti-fraud, randomization",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "dependencies": {
+    "express": "^4.18.2",
+    "http-proxy-middleware": "^2.0.6",
+    "ioredis": "^5.3.2",
+    "mysql2": "^3.6.0",
+    "rate-limiter-flexible": "^4.0.0",
+    "crypto-js": "^4.2.0"
+  }
+}

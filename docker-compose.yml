@@ -1,0 +1,127 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: sk-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: sk_root_2026_secure
+      MYSQL_DATABASE: surveyking
+      MYSQL_USER: surveyking
+      MYSQL_PASSWORD: sk_pass_2026_secure
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./mysql/conf.d:/etc/mysql/conf.d
+    command: >
+      --default-authentication-plugin=mysql_native_password
+      --character-set-server=utf8mb4
+      --collation-server=utf8mb4_unicode_ci
+      --max-connections=200
+      --innodb-buffer-pool-size=256M
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-psk_root_2026_secure"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    mem_limit: 512m
+
+  redis:
+    image: redis:7-alpine
+    container_name: sk-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --maxmemory 128mb --maxmemory-policy allkeys-lru --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    mem_limit: 192m
+
+  surveyking:
+    image: registry.cn-hangzhou.aliyuncs.com/surveyking/surveyking:latest
+    container_name: surveyking
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "1991:1991"
+    environment:
+      PROFILE: mysql
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/surveyking?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&characterEncoding=UTF-8
+      SPRING_DATASOURCE_USERNAME: surveyking
+      SPRING_DATASOURCE_PASSWORD: sk_pass_2026_secure
+      SPRING_DATASOURCE_DRIVER_CLASS_NAME: com.mysql.cj.jdbc.Driver
+      SPRING_REDIS_HOST: redis
+      SPRING_REDIS_PORT: 6379
+      JAVA_OPTS: "-Xms256m -Xmx384m -XX:+UseG1GC"
+    volumes:
+      - sk_files:/app/files
+      - sk_logs:/app/logs
+    mem_limit: 512m
+
+  middleware:
+    build: ./middleware
+    container_name: sk-middleware
+    restart: unless-stopped
+    depends_on:
+      - surveyking
+      - mysql
+      - redis
+    ports:
+      - "1992:1992"
+    environment:
+      SK_TARGET: http://surveyking:1991
+      PORT: 1992
+      REDIS_URL: redis://redis:6379
+      MYSQL_HOST: mysql
+      MYSQL_USER: surveyking
+      MYSQL_PASSWORD: sk_pass_2026_secure
+      DEFAULT_ANSWER_LIMIT: 100
+      DEFAULT_IP_LIMIT: 1
+      RATE_LIMIT_MAX: 30
+    mem_limit: 256m
+
+  metabase:
+    image: metabase/metabase:v0.50.24
+    container_name: sk-metabase
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "3001:3000"
+    environment:
+      MB_DB_TYPE: mysql
+      MB_DB_DBNAME: metabase
+      MB_DB_PORT: "3306"
+      MB_DB_USER: surveyking
+      MB_DB_PASS: sk_pass_2026_secure
+      MB_DB_HOST: mysql
+      MB_JETTY_PORT: "3000"
+      JAVA_TIMEZONE: Asia/Shanghai
+      MB_JAVA_OPTS: "-Xms256m -Xmx384m -XX:+UseG1GC"
+      JAVA_OPTS: "-Xms256m -Xmx384m -XX:+UseG1GC"
+    volumes:
+      - metabase_plugins:/plugins
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 120s
+
+volumes:
+  mysql_data:
+  redis_data:
+  sk_files:
+  sk_logs:
+  metabase_plugins:
