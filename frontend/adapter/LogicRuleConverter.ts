@@ -19,13 +19,25 @@
 
 type SKRuleType = "visibleRule" | "requiredRule" | "finishRule" | "validateRule" | "jumpRule";
 
+export type LogicActionType = "show" | "hide" | "require" | "jump" | "end" | "redirect";
+
+export interface LogicDesignRule {
+  id: string;
+  name: string;
+  when: string;
+  action: LogicActionType;
+  target?: string;
+  url?: string;
+  message?: string;
+}
+
 /**
  * Convert a SurveyKing rule string to SurveyJS conditional expression
  */
 export function convertRule(
   ruleType: SKRuleType,
   ruleExpression: string | undefined
-): { visibleIf?: string; requiredIf?: string; enableIf?: string } | null {
+): { visibleIf?: string; requiredIf?: string; enableIf?: string; completeIf?: string } | null {
   if (!ruleExpression || ruleExpression.trim() === "") return null;
 
   const sjsExpr = convertExpression(ruleExpression);
@@ -36,10 +48,7 @@ export function convertRule(
     case "requiredRule":
       return { requiredIf: sjsExpr };
     case "finishRule":
-      // SK finishRule means "auto-submit/finish if condition met"
-      // In SurveyJS, we can use visibleIf to hide remaining questions
-      // and trigger completion. Map to visibleIf on the element.
-      return { visibleIf: sjsExpr };
+      return { completeIf: sjsExpr };
     case "validateRule":
       // Custom validation - would need onValidate callback, not a simple expression
       // For now, skip expression-based mapping
@@ -53,6 +62,62 @@ export function convertRule(
   }
 }
 
+export function convertLogicDesignRules(rules: LogicDesignRule[]) {
+  return rules.map((rule) => ({
+    ...rule,
+    expression: convertExpression(rule.when),
+  }));
+}
+
+export function buildSurveyLogicTriggers(rules: LogicDesignRule[]) {
+  return convertLogicDesignRules(rules)
+    .filter((rule) => rule.action === "end" || rule.action === "redirect" || rule.action === "jump")
+    .map((rule) => {
+      if (rule.action === "redirect") {
+        return {
+          type: "runexpression",
+          expression: rule.expression,
+          runExpression: `window.location.href = '${rule.url || ""}'`,
+          _action: "redirect",
+          _message: rule.message,
+        };
+      }
+
+      if (rule.action === "jump") {
+        return {
+          type: "skip",
+          expression: rule.expression,
+          gotoName: rule.target,
+          _action: "jump",
+          _message: rule.message,
+        };
+      }
+
+      return {
+        type: "complete",
+        expression: rule.expression,
+        _action: "end",
+        _message: rule.message,
+      };
+    });
+}
+
+export function applySurveyLogicRules(
+  survey: Record<string, unknown>,
+  rules: LogicDesignRule[]
+): Record<string, unknown> {
+  const triggers = buildSurveyLogicTriggers(rules);
+  const redirectRule = rules.find((rule) => rule.action === "redirect" && rule.url);
+
+  return {
+    ...survey,
+    triggers: [...((survey.triggers as unknown[]) || []), ...triggers],
+    navigateToUrlOnCondition: redirectRule
+      ? [{ expression: convertExpression(redirectRule.when), url: redirectRule.url }]
+      : survey.navigateToUrlOnCondition,
+  };
+}
+
 /**
  * Convert SK expression syntax to SurveyJS expression syntax
  *
@@ -63,7 +128,7 @@ export function convertRule(
  * - SK 'notempty' → SurveyJS 'notempty'
  * - Most operators (=, !=, >, <, >=, <=, and, or, not) are identical
  */
-function convertExpression(skExpr: string): string {
+export function convertExpression(skExpr: string): string {
   let result = skExpr;
 
   // Convert ${qId} → {qId}

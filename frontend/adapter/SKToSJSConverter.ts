@@ -5,22 +5,22 @@
  * 将 SurveyKing 的 Java DTO 结构转换为 SurveyJS Core 可渲染的 JSON Schema
  */
 
-import { applyLogicRules } from "./LogicRuleConverter";
+import { applySurveyLogicRules, applyLogicRules, type LogicDesignRule } from "./LogicRuleConverter";
 
 // ==================== Type Definitions ====================
 
 /** SK QuestionType enum values */
-type SKQuestionType =
+export type SKQuestionType =
   | "FillBlank" | "Textarea" | "MultipleBlank" | "Signature" | "Score"
   | "Radio" | "Checkbox" | "Select" | "Cascader" | "Upload"
   | "MatrixAuto" | "MatrixRadio" | "MatrixCheckbox" | "MatrixFillBlank"
   | "MatrixScore" | "MatrixNps" | "Survey" | "QuestionSet"
   | "RichText" | "Pagination" | "Remark" | "SplitLine" | "Option"
   | "User" | "Dept" | "Nps" | "HorzBlank" | "Address" | "Barcode"
-  | "Judge" | "RandomSurvey";
+  | "Judge" | "RandomSurvey" | "DateTime" | "Slider";
 
 /** SurveyKing Schema node (mirrors Java DTO) */
-interface SKSchema {
+export interface SKSchema {
   id: string;
   title?: string;
   description?: string;
@@ -31,9 +31,10 @@ interface SKSchema {
   row?: SKRow[];
   tags?: string[];
   linkSurveys?: unknown[];
+  logicDesignRules?: LogicDesignRule[];
 }
 
-interface SKAttribute {
+export interface SKAttribute {
   display?: string;        // "none" | "visible" | "hidden"
   hidden?: boolean;
   width?: number;
@@ -81,19 +82,19 @@ interface SKAttribute {
   autoSize?: string;
 }
 
-interface SKDataSource {
+export interface SKDataSource {
   label: string;
   value: string;
   children?: SKDataSource[];
 }
 
-interface SKRow {
+export interface SKRow {
   id: string;
   title: string;
 }
 
 /** SurveyJS element (simplified) */
-interface SJSElement {
+export interface SJSElement {
   type: string;
   name: string;
   title?: string;
@@ -102,17 +103,19 @@ interface SJSElement {
   visible?: boolean;
   readOnly?: boolean;
   choices?: string[] | { value: string; text: string }[];
+  elements?: SJSElement[];
+  validators?: Record<string, unknown>[];
   [key: string]: unknown;
 }
 
-interface SJSPage {
+export interface SJSPage {
   name: string;
   title?: string;
   description?: string;
   elements: SJSElement[];
 }
 
-interface SJSSurvey {
+export interface SJSSurvey {
   title?: string;
   description?: string;
   pages: SJSPage[];
@@ -158,6 +161,8 @@ const SK_TO_SJS_TYPE: Record<SKQuestionType, string> = {
   Barcode: "text",
   Judge: "boolean",
   RandomSurvey: "panel",
+  DateTime: "text",
+  Slider: "text",
 };
 
 // ==================== Converter ====================
@@ -186,14 +191,21 @@ export class SKToSJSConverter {
     }
 
     // Flush last page
-    if (this.currentPage && this.currentPage.elements.length > 0) {
-      this.pages.push(this.currentPage);
+    const lastPage = this.currentPage as SJSPage | null;
+    if (lastPage && lastPage.elements.length > 0) {
+      this.pages.push(lastPage);
     }
+
+    const logicSurvey = applySurveyLogicRules(
+      { pages: this.pages },
+      skSchema.logicDesignRules || []
+    ) as { pages: SJSPage[] } & Record<string, unknown>;
 
     return {
       title: skSchema.title,
       description: skSchema.description,
-      pages: this.pages,
+      ...logicSurvey,
+      pages: logicSurvey.pages,
       showProgressBar: "top",
       progressBarType: "pages",
       completeText: "提交问卷",
@@ -284,7 +296,11 @@ export class SKToSJSConverter {
     switch (node.type) {
       case "FillBlank":
       case "HorzBlank":
+      case "DateTime":
         return this.convertFillBlank(node, base);
+
+      case "Slider":
+        return this.convertSlider(node, base);
 
       case "Textarea":
         return this.convertTextarea(node, base);
@@ -354,7 +370,9 @@ export class SKToSJSConverter {
     const result: SJSElement = { ...base };
 
     // DataType mapping
-    if (attr.dataType === "number") {
+    if (node.type === "DateTime") {
+      result.inputType = "datetime-local";
+    } else if (attr.dataType === "number") {
       result.inputType = "number";
     } else if (attr.dataType === "date") {
       result.inputType = "date";
@@ -402,6 +420,18 @@ export class SKToSJSConverter {
     }
 
     return result;
+  }
+
+  private convertSlider(_node: SKSchema, base: SJSElement): SJSElement {
+    return {
+      ...base,
+      type: "text",
+      inputType: "range",
+      min: 0,
+      max: 100,
+      step: 1,
+      defaultValue: 50,
+    };
   }
 
   private convertTextarea(node: SKSchema, base: SJSElement): SJSElement {
@@ -687,4 +717,6 @@ export const COMPATIBILITY: Record<string, "direct" | "adapt" | "custom"> = {
   Dept: "custom",
   Address: "custom",
   Barcode: "custom",
+  DateTime: "direct",
+  Slider: "adapt",
 };

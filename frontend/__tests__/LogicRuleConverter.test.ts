@@ -68,10 +68,10 @@ describe("LogicRuleConverter", () => {
       expect(result).toEqual({ requiredIf: "{q1} = 'yes'" });
     });
 
-    it("maps finishRule to visibleIf", () => {
-      const result = convertRule("finishRule", "${q1} = 'done'");
-      expect(result).toEqual({ visibleIf: "{q1} = 'done'" });
-    });
+  it("maps finishRule to visibleIf", () => {
+    const result = convertRule("finishRule", "${q1} = 'done'");
+    expect(result).toEqual({ completeIf: "{q1} = 'done'" });
+  });
 
     it("returns null for validateRule (not expression-based)", () => {
       expect(convertRule("validateRule", "some rule")).toBeNull();

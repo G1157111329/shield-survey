@@ -136,7 +136,7 @@ export function setupBackInterception(): () => void {
   // 使用 History API 拦截返回
   window.history.pushState(null, "", window.location.href);
   
-  const handler = (e: PopStateEvent) => {
+  const handler = () => {
     const confirmed = window.confirm(
       "返回将丢失当前填写的数据，确认返回？"
     );

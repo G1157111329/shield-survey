@@ -111,7 +111,7 @@ export function MetabaseEmbed({
 function buildEmbedUrl(
   base: string,
   dashboardId: number,
-  mode: "signed" | "public",
+  _mode: "signed" | "public",
   params?: Record<string, string>
 ): string {
   const url = new URL(`${base}/public/dashboard/${dashboardId}`);

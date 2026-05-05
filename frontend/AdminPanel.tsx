@@ -6,8 +6,8 @@
  */
 
 import { useState } from "react";
-import { MetabaseEmbed, DASHBOARD_CONFIGS } from "../features/metabase-embed";
-import { ALL_TEMPLATES, type SurveyTemplate } from "../templates/index";
+import { MetabaseEmbed, DASHBOARD_CONFIGS } from "./features/metabase-embed";
+import { ALL_TEMPLATES, type SurveyTemplate } from "./templates";
 
 type TabType = "dashboard" | "templates" | "brand" | "settings";
 
@@ -80,6 +80,16 @@ export function AdminPanel() {
   );
 }
 
+function getTemplateStats(template: SurveyTemplate) {
+  const pages = Array.isArray(template.schema.pages) ? template.schema.pages : [];
+  const questionCount = pages.reduce((acc, page) => {
+    if (!page || typeof page !== "object" || !("elements" in page)) return acc;
+    const elements = (page as { elements?: unknown }).elements;
+    return acc + (Array.isArray(elements) ? elements.length : 0);
+  }, 0);
+  return { pageCount: pages.length, questionCount };
+}
+
 function DashboardTab() {
   return (
     <div>
@@ -133,7 +143,7 @@ function TemplatesTab({
                 <h4 style={{ fontSize: 14, margin: "0 0 4px 0", color: "#1f2937" }}>{t.name}</h4>
                 <p style={{ fontSize: 12, color: "#6b7280", margin: 0 }}>{t.description}</p>
                 <div style={{ marginTop: 8, fontSize: 11, color: "#9ca3af" }}>
-                  {t.schema.pages?.length || 0} 页 · {(t.schema as any).pages?.reduce((acc: number, p: any) => acc + (p.elements?.length || 0), 0) || 0} 题
+                  {getTemplateStats(t).pageCount} 页 · {getTemplateStats(t).questionCount} 题
                 </div>
               </div>
             ))}
@@ -153,8 +163,8 @@ function TemplatesTab({
             ✅ 已选择：{selectedTemplate.name}
           </h3>
           <p style={{ fontSize: 12, color: "#6b7280" }}>
-            包含 {selectedTemplate.schema.pages?.length || 0} 页，
-            {(selectedTemplate.schema as any).pages?.reduce((acc: number, p: any) => acc + (p.elements?.length || 0), 0) || 0} 个题目
+            包含 {getTemplateStats(selectedTemplate).pageCount} 页，
+            {getTemplateStats(selectedTemplate).questionCount} 个题目
           </p>
           <button style={{
             marginTop: 12,

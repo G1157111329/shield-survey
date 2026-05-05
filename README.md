@@ -116,6 +116,26 @@ shield-survey/
 
 ## 🔧 主要功能
 
+### 前端 UI 沙箱与第二阶段体验改造
+
+当前前端已从单纯 SurveyJS 渲染验证页升级为可交互的管理端沙箱，入口位于 `frontend/`：
+
+- **工作台**：项目列表、模板库、回收概览、流程入口
+- **新建问卷**：支持空白问卷、行业模板、高级研究模型入口
+- **问卷设计**：腾讯问卷风格三栏编辑器，题型面板、问卷画布、题目设置与逻辑设计并列
+- **问卷发布**：二维码、加密短链、OpenID 防重填、发布状态切换
+- **数据分析**：高级题型一键分析、AI 解读入口、全问卷交叉表
+
+本地预览：
+
+```bash
+cd frontend
+npm install
+npm run dev -- --host 127.0.0.1 --port 4173
+```
+
+访问：`http://127.0.0.1:4173`
+
 ### 中间件 API 端点 (端口 1992)
 
 | 端点 | 方法 | 说明 |
@@ -130,22 +150,36 @@ shield-survey/
 | `/api/middleware/link/generate` | POST | 生成加密链接 |
 | `/api/middleware/captcha/config` | POST | 配置验证码 |
 
-### 高级题型 (开发中)
+### 高级题型与研究模型
 
 | 题型 | 状态 | 说明 |
 |------|------|------|
-| KANO 模型 | ⚠️ 待开发 | 需求分类 |
-| SUS 评分 | ⚠️ 待开发 | 系统可用性 |
-| PSM 价格 | ⚠️ 待开发 | 价格敏感度 |
-| AHP 层次分析 | ⚠️ 待开发 | 多准则决策 |
-| MaxDiff | ⚠️ 待开发 | 最大差异分析 |
-| 热力图 | ⚠️ 待开发 | 视觉热点 |
+| KANO 模型 | ✅ MVP | 双问题结构 + 自动分类 |
+| SUS 评分 | ✅ MVP | 10 题标准量表 + SUS 分数计算 |
+| PSM 价格 | ✅ MVP | 价格敏感度 4 问 + 区间摘要 |
+| AHP 层次分析 | ✅ MVP | 两两比较 + 权重估算 |
+| MaxDiff | ✅ MVP | Best/Worst 结构 + 净值排序 |
+| 品牌漏斗 | ✅ MVP | 认知/熟悉/考虑/试用/购买/复购转化 |
+| 联合分析 | ✅ MVP | 产品组合排序题型定义 |
+| 热力图 | ✅ MVP | 点击坐标聚合分析 |
+
+第二阶段新增模块：
+
+- `frontend/features/advanced-question-models.ts`：高级题型定义与分析函数
+- `frontend/features/cross-table.ts`：表头变量 × 全问卷题目的交叉分析引擎
+- `frontend/features/phase-two.ts`：发布、二维码、导出和默认逻辑设计配置
+- `frontend/adapter/LogicRuleConverter.ts`：可视化逻辑动作模型，支持结束问卷、自定义跳转、跳题
+
+更多差异拆分见：[第二阶段题型与逻辑设计差异分析](./第二阶段题型与逻辑设计差异分析.md)
 
 ## 🧪 测试
 
 ```bash
 # 运行单元测试
-cd src && npm test
+cd frontend && npm test -- --run
+
+# 构建前端沙箱
+cd frontend && npm run build
 
 # 运行集成测试
 docker-compose exec middleware npm test
